@@ -118,6 +118,23 @@ function Read-PatientId {
     return $script:selectedPatientId
 }
 
+function Select-DestinationRoot {
+    $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
+    $dialog.Description = 'Select the folder where CBCT volumes are stored.'
+    $dialog.ShowNewFolderButton = $true
+
+    try {
+        if ($dialog.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) {
+            return $null
+        }
+
+        return $dialog.SelectedPath
+    }
+    finally {
+        $dialog.Dispose()
+    }
+}
+
 function New-TemporaryDirectory {
     $path = Join-Path -Path ([System.IO.Path]::GetTempPath()) -ChildPath ("DicomZipImport_{0}" -f ([System.Guid]::NewGuid().ToString('N')))
     [System.IO.Directory]::CreateDirectory($path) | Out-Null
@@ -254,16 +271,20 @@ function Import-DicomZip {
         return
     }
 
+    $destinationRoot = Select-DestinationRoot
+    if (-not $destinationRoot) {
+        return
+    }
+
     $tempDirectory = $null
 
     try {
-        $destinationRoot = 'V:\'
         if (-not (Test-Path -LiteralPath $destinationRoot -PathType Container)) {
-            throw "The destination drive $destinationRoot is not available. Please confirm the V: drive is mapped and try again."
+            throw "The selected CBCT storage folder '$destinationRoot' is not available. Please choose an available folder and try again."
         }
 
         if (-not (Test-DriveWritable -Path $destinationRoot)) {
-            throw "The destination drive $destinationRoot is not writable. Please confirm you have access and try again."
+            throw "The selected CBCT storage folder '$destinationRoot' is not writable. Please confirm you have access and try again."
         }
 
         $tempDirectory = New-TemporaryDirectory
